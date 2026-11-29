@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.nan.daymarkbackend.common.PageRequest;
 import com.nan.daymarkbackend.constant.UserConstant;
 import com.nan.daymarkbackend.exception.BusinessException;
 import com.nan.daymarkbackend.exception.ErrorCode;
@@ -14,10 +15,7 @@ import com.nan.daymarkbackend.exception.ThrowUtils;
 import com.nan.daymarkbackend.model.dto.team.*;
 import com.nan.daymarkbackend.model.entity.*;
 import com.nan.daymarkbackend.model.enums.*;
-import com.nan.daymarkbackend.model.vo.TeamInviteSentVO;
-import com.nan.daymarkbackend.model.vo.TeamInviteVO;
-import com.nan.daymarkbackend.model.vo.TeamMemberApplyVO;
-import com.nan.daymarkbackend.model.vo.TeamMemberVO;
+import com.nan.daymarkbackend.model.vo.*;
 import com.nan.daymarkbackend.service.*;
 import com.nan.daymarkbackend.mapper.TeamMemberMapper;
 import org.springframework.context.annotation.Lazy;
@@ -919,6 +917,80 @@ public class TeamMemberServiceImpl extends ServiceImpl<TeamMemberMapper, TeamMem
         }
 
         //分页转换
+        return buildPage(memberPage, voList);
+    }
+
+    /**
+     * 我加入的团队分页展示
+     * @param pageRequest
+     * @param loginUser
+     * @return
+     */
+    @Override
+    public Page<TeamVO> listMyTeamByPage(PageRequest pageRequest, User loginUser) {
+        //参数校验
+        ThrowUtils.throwIf(pageRequest == null, ErrorCode.PARAMS_ERROR);
+        ThrowUtils.throwIf(loginUser == null, ErrorCode.NOT_LOGIN_ERROR);
+
+        int current = pageRequest.getCurrent();
+        int pageSize = pageRequest.getPageSize();
+        ThrowUtils.throwIf(current <= 0 || pageSize <= 0, ErrorCode.PARAMS_ERROR, "分页参数不合法");
+
+        Page<TeamMember> memberPage = this.lambdaQuery()
+                .eq(TeamMember::getUserId, loginUser.getId())
+                .eq(TeamMember::getStatus, TeamMemberStatusEnum.ACTIVE.getValue())
+                .orderByDesc(TeamMember::getJoinTime)
+                .page(new Page<>(current, pageSize));
+
+        List<TeamMember> members = memberPage.getRecords();
+        List<TeamVO> voList = new ArrayList<>();
+
+        if (CollUtil.isNotEmpty(members)) {
+            List<Long> teamIds = members.stream()
+                    .map(TeamMember::getTeamId)
+                    .collect(Collectors.toList());
+
+            Map<Long, List<Team>> teamMap = teamService.listByIds(teamIds)
+                    .stream()
+                    .collect(Collectors.groupingBy(Team::getId));
+
+            Map<Long, List<Task>> taskMap = taskService.lambdaQuery()
+                    .in(Task::getTeamId, teamIds)
+                    .isNull(Task::getUserId)
+                    .list()
+                    .stream()
+                    .collect(Collectors.groupingBy(Task::getTeamId));
+
+            for (TeamMember member : members) {
+                TeamVO vo = new TeamVO();
+                vo.setTeamId(member.getTeamId());
+                vo.setMyRole(member.getRole());
+                vo.setJoinType(member.getJoinType());
+                vo.setJoinTime(member.getJoinTime());
+
+                if (teamMap.containsKey(member.getTeamId())) {
+                    Team team = teamMap.get(member.getTeamId()).get(0);
+                    vo.setTeamName(team.getTeamName());
+                    vo.setDescription(team.getDescription());
+                    vo.setTeamStatus(team.getStatus());
+                    vo.setOwnerUserId(team.getOwnerUserId());
+                }
+
+                if (taskMap.containsKey(member.getTeamId())) {
+                    Task task = taskMap.get(member.getTeamId()).get(0);
+                    vo.setTaskId(task.getTaskId());
+                    vo.setTaskName(task.getTaskName());
+                    vo.setTaskCategory(task.getTaskCategory());
+                    vo.setTaskStatus(task.getTaskStatus());
+                    vo.setStartDate(task.getStartDate());
+                    vo.setEndDate(task.getEndDate());
+                    vo.setRequireDuration(task.getRequireDuration());
+                    vo.setRequirePhoto(task.getRequirePhoto());
+                }
+                voList.add(vo);
+            }
+        }
+
         return buildPage(memberPage, voList);
     }
 

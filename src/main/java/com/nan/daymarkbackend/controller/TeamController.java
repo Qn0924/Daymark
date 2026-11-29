@@ -3,6 +3,7 @@ package com.nan.daymarkbackend.controller;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.nan.daymarkbackend.annotation.AuthCheck;
 import com.nan.daymarkbackend.common.BaseResponse;
+import com.nan.daymarkbackend.common.PageRequest;
 import com.nan.daymarkbackend.common.ResultUtils;
 import com.nan.daymarkbackend.constant.UserConstant;
 import com.nan.daymarkbackend.exception.ErrorCode;
@@ -10,10 +11,7 @@ import com.nan.daymarkbackend.exception.ThrowUtils;
 import com.nan.daymarkbackend.model.dto.task.TaskDeleteRequest;
 import com.nan.daymarkbackend.model.dto.team.*;
 import com.nan.daymarkbackend.model.entity.User;
-import com.nan.daymarkbackend.model.vo.TeamInviteSentVO;
-import com.nan.daymarkbackend.model.vo.TeamInviteVO;
-import com.nan.daymarkbackend.model.vo.TeamMemberApplyVO;
-import com.nan.daymarkbackend.model.vo.TeamMemberVO;
+import com.nan.daymarkbackend.model.vo.*;
 import com.nan.daymarkbackend.service.TeamMemberService;
 import com.nan.daymarkbackend.service.TeamService;
 import com.nan.daymarkbackend.service.UserService;
@@ -213,6 +211,19 @@ public class TeamController {
     public BaseResponse<Page<TeamMemberVO>> listTeamMembers(@RequestBody TeamPageQueryRequest teamPageQueryRequest, HttpServletRequest request) {
         User loginUser = userService.getLoginUser(request);
         return ResultUtils.success(teamMemberService.listTeamMembers(teamPageQueryRequest, loginUser));
+    }
+
+    /**
+     * 我加入的团队分页展示
+     * @param pageRequest
+     * @param request
+     * @return
+     */
+    @PostMapping("/my/list/page")
+    public BaseResponse<Page<TeamVO>> listMyTeamByPage(@RequestBody PageRequest pageRequest, HttpServletRequest request) {
+        ThrowUtils.throwIf(pageRequest == null, ErrorCode.PARAMS_ERROR);
+        User loginUser = userService.getLoginUser(request);
+        return ResultUtils.success(teamMemberService.listMyTeamByPage(pageRequest, loginUser));
     }
 
 }

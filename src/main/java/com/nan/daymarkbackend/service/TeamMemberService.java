@@ -1,14 +1,12 @@
 package com.nan.daymarkbackend.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.nan.daymarkbackend.common.PageRequest;
 import com.nan.daymarkbackend.model.dto.team.*;
 import com.nan.daymarkbackend.model.entity.TeamMember;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.nan.daymarkbackend.model.entity.User;
-import com.nan.daymarkbackend.model.vo.TeamInviteSentVO;
-import com.nan.daymarkbackend.model.vo.TeamInviteVO;
-import com.nan.daymarkbackend.model.vo.TeamMemberApplyVO;
-import com.nan.daymarkbackend.model.vo.TeamMemberVO;
+import com.nan.daymarkbackend.model.vo.*;
 
 import java.util.List;
 
@@ -116,4 +114,12 @@ public interface TeamMemberService extends IService<TeamMember> {
      * @return
      */
     Page<TeamMemberVO> listTeamMembers(TeamPageQueryRequest teamPageQueryRequest, User loginUser);
+
+    /**
+     * 我加入的团队分页展示
+     * @param pageRequest
+     * @param loginUser
+     * @return
+     */
+    Page<TeamVO> listMyTeamByPage(PageRequest pageRequest, User loginUser);
 }
