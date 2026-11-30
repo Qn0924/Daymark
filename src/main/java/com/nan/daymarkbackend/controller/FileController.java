@@ -124,8 +124,6 @@ public class FileController {
      * 拼出可访问的完整 URL
      */
     private String buildUrl(String relativePath, HttpServletRequest httpRequest) {
-        String requestUrl = httpRequest.getRequestURL().toString();
-        String baseUrl = requestUrl.substring(0, requestUrl.indexOf("/api/")) + "/api";
-        return baseUrl + urlPrefix + "/" + relativePath;
+        return "/api" + urlPrefix + "/" + relativePath;
     }
 }

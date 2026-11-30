@@ -46,4 +46,9 @@ public class TeamMemberVO implements Serializable {
      * 打卡次数
      */
     private Integer taskCount;
+
+    /**
+     * 提交图片
+     */
+    private String lastPhotoUrl;
 }

@@ -911,6 +911,17 @@ public class TeamMemberServiceImpl extends ServiceImpl<TeamMemberMapper, TeamMem
                     // 直接取 size 就是有几行
                     int taskCount = taskRecords.size();
                     vo.setTaskCount(taskCount);
+
+                    String lastPhotoUrl = null;
+                    Date latestDate = null;
+                    for (Task t : taskRecords) {
+                        if (StrUtil.isBlank(t.getPhotoUrl()) || t.getCheckinDate() == null) continue;
+                        if (latestDate == null || t.getCheckinDate().after(latestDate)) {
+                            latestDate = t.getCheckinDate();
+                            lastPhotoUrl = t.getPhotoUrl();
+                        }
+                    }
+                    vo.setLastPhotoUrl(lastPhotoUrl);
                 }
                 voList.add(vo);
             }
