@@ -13,12 +13,10 @@ import com.nan.daymarkbackend.model.dto.task.*;
 import com.nan.daymarkbackend.model.entity.Task;
 import com.nan.daymarkbackend.model.entity.User;
 import com.nan.daymarkbackend.model.enums.TaskStatusEnum;
+import com.nan.daymarkbackend.model.vo.TaskStudySumVO;
 import com.nan.daymarkbackend.service.TaskService;
 import com.nan.daymarkbackend.service.UserService;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import javax.annotation.Resource;
 import javax.servlet.http.HttpServletRequest;
@@ -75,14 +73,27 @@ public class TaskController {
         return ResultUtils.success(page);
     }
 
+//    /**
+//     * 重新提交任务
+//     */
+//    @PostMapping("/resubmit")
+//    public BaseResponse<Boolean> resubmitTask(@RequestBody TaskResubmitRequest taskResubmitRequest, HttpServletRequest request) {
+//        ThrowUtils.throwIf(taskResubmitRequest == null, ErrorCode.PARAMS_ERROR);
+//        User loginUser = userService.getLoginUser(request);
+//        return ResultUtils.success(taskService.resubmitTask(taskResubmitRequest, loginUser));
+//    }
+
     /**
-     * 重新提交任务
+     * 编辑任务
+     * @param taskEditRequest
+     * @param request
+     * @return
      */
-    @PostMapping("/resubmit")
-    public BaseResponse<Boolean> resubmitTask(@RequestBody TaskResubmitRequest taskResubmitRequest, HttpServletRequest request) {
-        ThrowUtils.throwIf(taskResubmitRequest == null, ErrorCode.PARAMS_ERROR);
+    @PostMapping("/edit")
+    public BaseResponse<Boolean> editTask(@RequestBody TaskResubmitRequest taskEditRequest, HttpServletRequest request) {
+        ThrowUtils.throwIf(taskEditRequest == null, ErrorCode.PARAMS_ERROR);
         User loginUser = userService.getLoginUser(request);
-        return ResultUtils.success(taskService.resubmitTask(taskResubmitRequest, loginUser));
+        return ResultUtils.success(taskService.editTask(taskEditRequest, loginUser));
     }
 
     /**
@@ -159,6 +170,17 @@ public class TaskController {
         ThrowUtils.throwIf(taskDeleteRequest == null, ErrorCode.PARAMS_ERROR);
         User loginUser = userService.getLoginUser(httpRequest);
         return ResultUtils.success(taskService.deleteTask(taskDeleteRequest, loginUser));
+    }
+
+    /**
+     * 我每个任务的累计专注时长
+     * @param httpRequest
+     * @return
+     */
+    @GetMapping("/study/sum")
+    public BaseResponse<List<TaskStudySumVO>> listMyTaskStudySum(HttpServletRequest httpRequest) {
+        User loginUser = userService.getLoginUser(httpRequest);
+        return ResultUtils.success(taskService.listMyTaskStudySum(loginUser));
     }
 
 }

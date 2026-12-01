@@ -15,6 +15,7 @@ import com.nan.daymarkbackend.exception.ThrowUtils;
 import com.nan.daymarkbackend.model.dto.task.*;
 import com.nan.daymarkbackend.model.entity.*;
 import com.nan.daymarkbackend.model.enums.*;
+import com.nan.daymarkbackend.model.vo.TaskStudySumVO;
 import com.nan.daymarkbackend.service.*;
 import com.nan.daymarkbackend.mapper.TaskMapper;
 import org.springframework.context.annotation.Lazy;
@@ -89,7 +90,7 @@ public class TaskServiceImpl extends ServiceImpl<TaskMapper, Task>
         team.setTeamName(taskName + "打卡团");
         team.setDescription(description);
         team.setOwnerUserId(loginUser.getId());
-        team.setStatus(TeamStatusEnum.PENDING.getValue());
+        team.setStatus(TeamStatusEnum.ACTIVE.getValue());
         ThrowUtils.throwIf(!teamService.save(team), ErrorCode.OPERATION_ERROR, "创建打卡团失败");
 
         //创建人自动为团长（团成员）
@@ -115,7 +116,7 @@ public class TaskServiceImpl extends ServiceImpl<TaskMapper, Task>
         taskRecord.setRequirePhoto(taskAddRequest.getRequirePhoto());
         taskRecord.setStartDate(startDate);
         taskRecord.setEndDate(endDate);
-        taskRecord.setTaskStatus(TaskStatusEnum.PENDING.getValue());
+        taskRecord.setTaskStatus(TaskStatusEnum.OPEN.getValue());
         taskRecord.setTaskCreateTime(new Date());
         taskRecord.setRecordStatus("normal");
         taskRecord.setPoints(0);
@@ -189,76 +190,81 @@ public class TaskServiceImpl extends ServiceImpl<TaskMapper, Task>
         return true;
     }
 
-    /**
-     * 重新提交任务
-     * @param taskResubmitRequest
-     * @param loginUser
-     * @return
-     */
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    public Boolean resubmitTask(TaskResubmitRequest taskResubmitRequest, User loginUser) {
-        ThrowUtils.throwIf(taskResubmitRequest==null,ErrorCode.PARAMS_ERROR);
-        ThrowUtils.throwIf(loginUser==null,ErrorCode.NOT_LOGIN_ERROR,"未登录");
-        //校验参数
-        String taskName = StrUtil.trim(taskResubmitRequest.getTaskName());
-        ThrowUtils.throwIf(StrUtil.isBlank(taskName), ErrorCode.PARAMS_ERROR, "任务名不能为空");
-        ThrowUtils.throwIf(taskName.length() > 250, ErrorCode.PARAMS_ERROR, "任务名不能超过 250 个字符");
-
-        String description = taskResubmitRequest.getDescription();
-        ThrowUtils.throwIf(description!=null&&description.length() > 512, ErrorCode.PARAMS_ERROR, "任务说明不能超过 512 个字符");
-
-        Integer requireDuration = taskResubmitRequest.getRequireDuration();
-        ThrowUtils.throwIf(requireDuration == null || requireDuration <= 0 || requireDuration > 480, ErrorCode.PARAMS_ERROR, "要求时长必须在 1~480 分钟之间");
-
-        Date tomorrowStart = DateUtil.beginOfDay(DateUtil.tomorrow());
-        ThrowUtils.throwIf(taskResubmitRequest.getEndDate() == null || taskResubmitRequest.getEndDate().before(tomorrowStart), ErrorCode.PARAMS_ERROR, "任务结束日期不满足要求，无法通过审核");
-
-        //查询查询提交修改的任务
-        Task task = this.lambdaQuery()
-                .eq(Task::getTaskId, taskResubmitRequest.getTaskId())
-                .isNull(Task::getUserId)
-                .one();
-        ThrowUtils.throwIf(task == null, ErrorCode.NOT_FOUND_ERROR, "任务不存在");
-
-        ThrowUtils.throwIf(!task.getCreatorUserId().equals(loginUser.getId()),
-                ErrorCode.NO_AUTH_ERROR, "只有任务创建者可以重新提交");
-
-        ThrowUtils.throwIf(!TaskStatusEnum.PENDING.getValue().equals(task.getTaskStatus()) && !TaskStatusEnum.REJECTED.getValue().equals(task.getTaskStatus()),
-                ErrorCode.OPERATION_ERROR, "当前状态不允许修改任务信息");
-
-        Date endDate = taskResubmitRequest.getEndDate();
-        ThrowUtils.throwIf(task.getStartDate() != null && !endDate.after(task.getStartDate()), ErrorCode.PARAMS_ERROR, "结束日期不能早于开始日期");
-
-        //回到待审核
-        boolean taskResult = this.lambdaUpdate()
-                .eq(Task::getTaskId, taskResubmitRequest.getTaskId())
-                .isNull(Task::getUserId)
-                .in(Task::getTaskStatus, Arrays.asList(
-                        TaskStatusEnum.PENDING.getValue(),
-                        TaskStatusEnum.REJECTED.getValue()))
-                .set(Task::getTaskName, taskName)
-                .set(Task::getDescription, description)
-                .set(Task::getRequireDuration, requireDuration)
-                .set(Task::getEndDate, endDate)
-                .set(Task::getTaskStatus, TaskStatusEnum.PENDING.getValue())
-                .set(Task::getAuditTime, null)
-                .update();
-        ThrowUtils.throwIf(!taskResult, ErrorCode.OPERATION_ERROR, "数据库任务更新失败");
-
-        //团队回到待审核
-        boolean teamUpdated = teamService.lambdaUpdate()
-                .eq(Team::getId, task.getTeamId())
-                .in(Team::getStatus, Arrays.asList(
-                        TeamStatusEnum.PENDING.getValue(),
-                        TeamStatusEnum.REJECTED.getValue()))
-                .set(Team::getStatus, TeamStatusEnum.PENDING.getValue())
-                .set(Team::getTeamName,taskName+"打卡团")
-                .update();
-        ThrowUtils.throwIf(!teamUpdated, ErrorCode.OPERATION_ERROR, "数据库团队更新失败");
-
-        return true;
-    }
+//    /**
+//     * 重新提交任务
+//     * @param taskResubmitRequest
+//     * @param loginUser
+//     * @return
+//     */
+//    @Override
+//    @Transactional(rollbackFor = Exception.class)
+//    public Boolean resubmitTask(TaskResubmitRequest taskResubmitRequest, User loginUser) {
+//        ThrowUtils.throwIf(taskResubmitRequest==null,ErrorCode.PARAMS_ERROR);
+//        ThrowUtils.throwIf(loginUser==null,ErrorCode.NOT_LOGIN_ERROR,"未登录");
+//        //校验参数
+//        String taskName = StrUtil.trim(taskResubmitRequest.getTaskName());
+//        ThrowUtils.throwIf(StrUtil.isBlank(taskName), ErrorCode.PARAMS_ERROR, "任务名不能为空");
+//        ThrowUtils.throwIf(taskName.length() > 250, ErrorCode.PARAMS_ERROR, "任务名不能超过 250 个字符");
+//
+//        String description = taskResubmitRequest.getDescription();
+//        ThrowUtils.throwIf(description!=null&&description.length() > 512, ErrorCode.PARAMS_ERROR, "任务说明不能超过 512 个字符");
+//
+//        Integer requireDuration = taskResubmitRequest.getRequireDuration();
+//        ThrowUtils.throwIf(requireDuration == null || requireDuration <= 0 || requireDuration > 480, ErrorCode.PARAMS_ERROR, "要求时长必须在 1~480 分钟之间");
+//
+//        Date tomorrowStart = DateUtil.beginOfDay(DateUtil.tomorrow());
+//        ThrowUtils.throwIf(taskResubmitRequest.getEndDate() == null || taskResubmitRequest.getEndDate().before(tomorrowStart), ErrorCode.PARAMS_ERROR, "任务结束日期不满足要求，无法通过审核");
+//
+//        //查询查询提交修改的任务
+//        Task task = this.lambdaQuery()
+//                .eq(Task::getTaskId, taskResubmitRequest.getTaskId())
+//                .isNull(Task::getUserId)
+//                .one();
+//        ThrowUtils.throwIf(task == null, ErrorCode.NOT_FOUND_ERROR, "任务不存在");
+//
+//        ThrowUtils.throwIf(!task.getCreatorUserId().equals(loginUser.getId()),
+//                ErrorCode.NO_AUTH_ERROR, "只有任务创建者可以重新提交");
+//
+//        ThrowUtils.throwIf(!Arrays.asList(
+//                        TaskStatusEnum.PENDING.getValue(),
+//                        TaskStatusEnum.REJECTED.getValue(),
+//                        TaskStatusEnum.OPEN.getValue()).contains(task.getTaskStatus()),
+//                ErrorCode.OPERATION_ERROR, "当前状态不允许修改任务信息");
+//
+//        Date endDate = taskResubmitRequest.getEndDate();
+//        ThrowUtils.throwIf(task.getStartDate() != null && !endDate.after(task.getStartDate()), ErrorCode.PARAMS_ERROR, "结束日期不能早于开始日期");
+//
+//        //回到待审核
+//        boolean taskResult = this.lambdaUpdate()
+//                .eq(Task::getTaskId, taskResubmitRequest.getTaskId())
+//                .isNull(Task::getUserId)
+//                .in(Task::getTaskStatus, Arrays.asList(
+//                        TaskStatusEnum.PENDING.getValue(),
+//                        TaskStatusEnum.REJECTED.getValue(),
+//                        TaskStatusEnum.OPEN.getValue()))
+//                .set(Task::getTaskName, taskName)
+//                .set(Task::getDescription, description)
+//                .set(Task::getRequireDuration, requireDuration)
+//                .set(Task::getEndDate, endDate)
+//                .set(Task::getTaskStatus, TaskStatusEnum.OPEN.getValue())
+//                .set(Task::getAuditTime, new Date())
+//                .update();
+//        ThrowUtils.throwIf(!taskResult, ErrorCode.OPERATION_ERROR, "数据库任务更新失败");
+//
+//        //团队回到待审核
+//        boolean teamUpdated = teamService.lambdaUpdate()
+//                .eq(Team::getId, task.getTeamId())
+//                .in(Team::getStatus, Arrays.asList(
+//                        TeamStatusEnum.PENDING.getValue(),
+//                        TeamStatusEnum.REJECTED.getValue(),
+//                        TeamStatusEnum.ACTIVE.getValue()))
+//                .set(Team::getStatus, TeamStatusEnum.ACTIVE.getValue())
+//                .set(Team::getTeamName,taskName+"打卡团")
+//                .update();
+//        ThrowUtils.throwIf(!teamUpdated, ErrorCode.OPERATION_ERROR, "数据库团队更新失败");
+//
+//        return true;
+//    }
 
     /**
      * 查询我创建的任务
@@ -425,6 +431,131 @@ public class TaskServiceImpl extends ServiceImpl<TaskMapper, Task>
                 .set(Studytime::getEndTime, new Date())
                 .update();
 
+        return true;
+
+    }
+
+    /**
+     * 统计当前用户每个任务累计专注时长
+     * @param loginUser
+     * @return
+     */
+    @Override
+    public List<TaskStudySumVO> listMyTaskStudySum(User loginUser) {
+        ThrowUtils.throwIf(loginUser == null, ErrorCode.NOT_LOGIN_ERROR);
+
+        List<Studytime> records = studytimeService.lambdaQuery()
+                .eq(Studytime::getUserId, loginUser.getId())
+                .eq(Studytime::getStatus, "finished")
+                .list();
+
+        //按 taskId 汇总分钟数和次数
+        Map<Long, Integer> minutesMap = new HashMap<>();
+        Map<Long, Integer> countMap = new HashMap<>();
+        for (Studytime studytime : records) {
+            Long taskId = studytime.getTaskId();
+            if (taskId == null) {
+                continue;
+            }
+
+            int duration;
+            if (studytime.getDuration() == null) {
+                duration = 0;
+            } else {
+                duration = studytime.getDuration();
+            }
+
+            minutesMap.put(taskId, minutesMap.getOrDefault(taskId, 0) + duration);
+            countMap.put(taskId, countMap.getOrDefault(taskId, 0) + 1);
+        }
+        if (minutesMap.isEmpty()) {
+            return new ArrayList<>();
+        }
+
+        //批量查任务名
+        List<Task> tasks = this.lambdaQuery()
+                .in(Task::getTaskId, minutesMap.keySet())
+                .isNull(Task::getUserId)
+                .list();
+        Map<Long, String> nameMap = new HashMap<>();
+        for (Task task : tasks) {
+            nameMap.put(task.getTaskId(), task.getTaskName());
+        }
+
+        //组装结果
+        List<TaskStudySumVO> result = new ArrayList<>();
+        for (Long taskId : minutesMap.keySet()) {
+            TaskStudySumVO vo = new TaskStudySumVO();
+            vo.setTaskId(taskId);
+            vo.setTaskName(nameMap.get(taskId));
+            vo.setTotalMinutes(minutesMap.get(taskId));
+            vo.setSessionCount(countMap.get(taskId));
+            result.add(vo);
+        }
+
+        // 按时长从高到低排序
+        for (int i = 0; i < result.size(); i++) {
+            for (int j = 0; j + 1 < result.size() - i; j++) {
+                if (result.get(j).getTotalMinutes() < result.get(j + 1).getTotalMinutes()) {
+                    TaskStudySumVO temp = result.get(j);
+                    result.set(j, result.get(j + 1));
+                    result.set(j + 1, temp);
+                }
+            }
+        }
+        return result;
+
+    }
+
+    /**
+     * 编辑任务
+     * @param taskEditRequest
+     * @param loginUser
+     * @return
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Boolean editTask(TaskResubmitRequest taskEditRequest, User loginUser) {
+        ThrowUtils.throwIf(taskEditRequest == null, ErrorCode.PARAMS_ERROR);
+        ThrowUtils.throwIf(loginUser == null, ErrorCode.NOT_LOGIN_ERROR);
+
+        String taskName = StrUtil.trim(taskEditRequest.getTaskName());
+        ThrowUtils.throwIf(StrUtil.isBlank(taskName), ErrorCode.PARAMS_ERROR, "任务名不能为空");
+
+        String description = taskEditRequest.getDescription();
+        ThrowUtils.throwIf(description != null && description.length() > 512, ErrorCode.PARAMS_ERROR, "任务说明不能超过 512 个字符");
+
+        Integer requireDuration = taskEditRequest.getRequireDuration();
+        ThrowUtils.throwIf(requireDuration == null || requireDuration <= 0 || requireDuration > 480, ErrorCode.PARAMS_ERROR, "要求时长必须在 1~480 分钟之间");
+
+        Date endDate = taskEditRequest.getEndDate();
+        Date tomorrowStart = DateUtil.beginOfDay(DateUtil.tomorrow());
+        ThrowUtils.throwIf(endDate == null || endDate.before(tomorrowStart), ErrorCode.PARAMS_ERROR, "结束日期至少为明天");
+
+        Task task = this.lambdaQuery()
+                .eq(Task::getTaskId, taskEditRequest.getTaskId())
+                .isNull(Task::getUserId)
+                .one();
+        ThrowUtils.throwIf(task == null, ErrorCode.NOT_FOUND_ERROR, "任务不存在");
+        ThrowUtils.throwIf(!task.getCreatorUserId().equals(loginUser.getId()), ErrorCode.NO_AUTH_ERROR, "只有任务创建者可以编辑任务");
+        ThrowUtils.throwIf(task.getStartDate() != null && !endDate.after(task.getStartDate()), ErrorCode.PARAMS_ERROR, "结束日期不能早于开始日期");
+
+        boolean taskResult = this.lambdaUpdate()
+                .eq(Task::getTaskId, taskEditRequest.getTaskId())
+                .isNull(Task::getUserId)
+                .set(Task::getTaskName, taskName)
+                .set(Task::getDescription, description)
+                .set(Task::getRequireDuration, requireDuration)
+                .set(Task::getEndDate, endDate)
+                .update();
+        ThrowUtils.throwIf(!taskResult, ErrorCode.OPERATION_ERROR, "数据库任务更新失败");
+
+        // 同步打卡团名称/简介，团队状态保持不变
+        teamService.lambdaUpdate()
+                .eq(Team::getId, task.getTeamId())
+                .set(Team::getTeamName, taskName + "打卡团")
+                .set(Team::getDescription, description)
+                .update();
         return true;
 
     }

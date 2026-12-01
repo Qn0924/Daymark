@@ -5,6 +5,7 @@ import com.nan.daymarkbackend.model.dto.task.*;
 import com.nan.daymarkbackend.model.entity.Task;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.nan.daymarkbackend.model.entity.User;
+import com.nan.daymarkbackend.model.vo.TaskStudySumVO;
 
 import java.util.Date;
 import java.util.List;
@@ -32,14 +33,14 @@ public interface TaskService extends IService<Task> {
      */
     Boolean auditTask(TaskAuditRequest taskAuditRequest, User loginUser);
 
-    /**
-     * 重新提交任务
-     *
-     * @param taskResubmitRequest
-     * @param loginUser
-     * @return
-     */
-    Boolean resubmitTask(TaskResubmitRequest taskResubmitRequest, User loginUser);
+//    /**
+//     * 重新提交任务
+//     *
+//     * @param taskResubmitRequest
+//     * @param loginUser
+//     * @return
+//     */
+//    Boolean resubmitTask(TaskResubmitRequest taskResubmitRequest, User loginUser);
 
     /**
      * 查询我的创建任务
@@ -84,4 +85,19 @@ public interface TaskService extends IService<Task> {
      * @return
      */
     Boolean deleteTask(TaskDeleteRequest taskDeleteRequest, User loginUser);
+
+    /**
+     * 统计当前用户每个任务累计专注时长
+     * @param loginUser
+     * @return
+     */
+    List<TaskStudySumVO> listMyTaskStudySum(User loginUser);
+
+    /**
+     * 编辑任务
+     * @param taskEditRequest
+     * @param loginUser
+     * @return
+     */
+    Boolean editTask(TaskResubmitRequest taskEditRequest, User loginUser);
 }

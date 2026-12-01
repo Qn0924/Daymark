@@ -36,4 +36,9 @@ public interface StudytimeService extends IService<Studytime> {
      */
     StudyTimeVO heartbeat(Long studyTimeId, User loginUser);
 
+    /**
+     * 查询当前用户今天的学习总时长
+     */
+    Integer getTodayStudyMinutes(User loginUser);
+
 }

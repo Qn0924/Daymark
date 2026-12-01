@@ -10,10 +10,7 @@ import com.nan.daymarkbackend.model.entity.User;
 import com.nan.daymarkbackend.model.vo.StudyTimeVO;
 import com.nan.daymarkbackend.service.StudytimeService;
 import com.nan.daymarkbackend.service.UserService;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import javax.annotation.Resource;
 import javax.servlet.http.HttpServletRequest;
@@ -57,12 +54,26 @@ public class StudytimeController {
 
     /**
      * 计时心跳
+     * @param studyTimeId
+     * @param httpRequest
+     * @return
      */
     @PostMapping("/heartbeat")
     public BaseResponse<StudyTimeVO> heartbeat(Long studyTimeId, HttpServletRequest httpRequest) {
         ThrowUtils.throwIf(studyTimeId == null, ErrorCode.PARAMS_ERROR);
         User loginUser = userService.getLoginUser(httpRequest);
         return ResultUtils.success(studytimeService.heartbeat(studyTimeId, loginUser));
+    }
+
+    /**
+     * 统计时长
+     * @param httpRequest
+     * @return
+     */
+    @GetMapping("/today")
+    public BaseResponse<Integer> todayMinutes(HttpServletRequest httpRequest) {
+        User loginUser = userService.getLoginUser(httpRequest);
+        return ResultUtils.success(studytimeService.getTodayStudyMinutes(loginUser));
     }
 
 

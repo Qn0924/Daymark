@@ -10,7 +10,9 @@ import com.nan.daymarkbackend.exception.ErrorCode;
 import com.nan.daymarkbackend.exception.ThrowUtils;
 import com.nan.daymarkbackend.model.dto.task.TaskDeleteRequest;
 import com.nan.daymarkbackend.model.dto.team.*;
+import com.nan.daymarkbackend.model.entity.TeamMember;
 import com.nan.daymarkbackend.model.entity.User;
+import com.nan.daymarkbackend.model.enums.TeamMemberStatusEnum;
 import com.nan.daymarkbackend.model.vo.*;
 import com.nan.daymarkbackend.service.TeamMemberService;
 import com.nan.daymarkbackend.service.TeamService;
@@ -20,6 +22,7 @@ import org.springframework.web.bind.annotation.*;
 import javax.annotation.Resource;
 import javax.servlet.http.HttpServletRequest;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * 团队接口
@@ -224,6 +227,26 @@ public class TeamController {
         ThrowUtils.throwIf(pageRequest == null, ErrorCode.PARAMS_ERROR);
         User loginUser = userService.getLoginUser(request);
         return ResultUtils.success(teamMemberService.listMyTeamByPage(pageRequest, loginUser));
+    }
+
+    /**
+     * 我加入的团队id
+     * @param request
+     * @return
+     */
+    @GetMapping("/my/joined/ids")
+    public BaseResponse<List<Long>> listMyJoinedTeamIds(HttpServletRequest request) {
+        User loginUser = userService.getLoginUser(request);
+        List<Long> teamIds = teamMemberService.lambdaQuery()
+                .select(TeamMember::getTeamId)
+                .eq(TeamMember::getUserId, loginUser.getId())
+                .eq(TeamMember::getStatus, TeamMemberStatusEnum.ACTIVE.getValue())
+                .list()
+                .stream()
+                .map(TeamMember::getTeamId)
+                .distinct()
+                .collect(Collectors.toList());
+        return ResultUtils.success(teamIds);
     }
 
 }

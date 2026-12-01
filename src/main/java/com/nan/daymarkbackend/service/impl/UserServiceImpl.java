@@ -175,6 +175,9 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
         User oldUser = this.getById(oldUserId);
         ThrowUtils.throwIf(oldUser==null,ErrorCode.PARAMS_ERROR);
 
+        // 管理员不能修改其他管理员的信息
+        ThrowUtils.throwIf(UserConstant.ADMIN_ROLE.equals(oldUser.getUserRole()) && !oldUserId.equals(loginUser.getId()), ErrorCode.NO_AUTH_ERROR, "不能修改其他管理员的信息");
+
         //修改
         User newUser=new User();
         BeanUtils.copyProperties(userUpdateRequest,newUser);

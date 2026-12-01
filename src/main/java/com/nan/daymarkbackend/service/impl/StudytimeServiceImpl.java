@@ -26,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import javax.annotation.Resource;
 import java.util.Date;
+import java.util.List;
 
 /**
 * @author 21289
@@ -189,6 +190,34 @@ public class StudytimeServiceImpl extends ServiceImpl<StudytimeMapper, Studytime
 
         studyTime.setLastHeartbeatTime(now);
         return toVO(studyTime);
+    }
+
+    /**
+     * 查询任务时长
+     *
+     * @param loginUser
+     * @return
+     */
+    @Override
+    public Integer getTodayStudyMinutes(User loginUser) {
+        ThrowUtils.throwIf(loginUser == null, ErrorCode.NOT_LOGIN_ERROR);
+        Date start = DateUtil.beginOfDay(new Date());
+        Date end = DateUtil.endOfDay(new Date());
+
+        List<Studytime> list = this.lambdaQuery()
+                .eq(Studytime::getUserId, loginUser.getId())
+                .eq(Studytime::getStatus, "finished")
+                .between(Studytime::getStartTime, start, end)
+                .list();
+
+        int total = 0;
+        for (Studytime studytime : list) {
+            if (studytime.getDuration() != null) {
+                total += studytime.getDuration();
+            }
+        }
+        return total;
+
     }
 
     /**
