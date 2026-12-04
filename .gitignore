@@ -1,5 +1,5 @@
 ### Custom ###
-application.yml
+application-prod.yml
 
 HELP.md
 target/
