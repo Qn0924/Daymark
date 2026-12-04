@@ -5,6 +5,7 @@ import com.nan.daymarkbackend.model.dto.point.PointRecordQueryRequest;
 import com.nan.daymarkbackend.model.entity.PointRecord;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.nan.daymarkbackend.model.entity.User;
+import com.nan.daymarkbackend.model.vo.PointRecordVO;
 
 /**
 * @author 21289
@@ -42,5 +43,5 @@ public interface PointRecordService extends IService<PointRecord> {
      * @param pointRecordQueryRequest
      * @return
      */
-    Page<PointRecord> listPointRecordByPage(PointRecordQueryRequest pointRecordQueryRequest);
+    Page<PointRecordVO> listPointRecordByPage(PointRecordQueryRequest pointRecordQueryRequest);
 }

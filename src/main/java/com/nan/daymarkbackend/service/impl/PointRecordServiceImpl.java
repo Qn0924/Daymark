@@ -1,5 +1,6 @@
 package com.nan.daymarkbackend.service.impl;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -8,9 +9,12 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.nan.daymarkbackend.exception.BusinessException;
 import com.nan.daymarkbackend.exception.ErrorCode;
 import com.nan.daymarkbackend.exception.ThrowUtils;
+import com.nan.daymarkbackend.mapper.TaskMapper;
 import com.nan.daymarkbackend.model.dto.point.PointRecordQueryRequest;
 import com.nan.daymarkbackend.model.entity.PointRecord;
+import com.nan.daymarkbackend.model.entity.Task;
 import com.nan.daymarkbackend.model.entity.User;
+import com.nan.daymarkbackend.model.vo.PointRecordVO;
 import com.nan.daymarkbackend.service.PointRecordService;
 import com.nan.daymarkbackend.mapper.PointRecordMapper;
 import com.nan.daymarkbackend.service.UserService;
@@ -18,7 +22,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import javax.annotation.Resource;
-import java.util.Date;
+import java.util.*;
+import java.util.stream.Collectors;
 
 /**
 * @author 21289
@@ -31,6 +36,9 @@ public class PointRecordServiceImpl extends ServiceImpl<PointRecordMapper, Point
 
     @Resource
     private UserService userService;
+
+    @Resource
+    private TaskMapper taskMapper;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -150,7 +158,7 @@ public class PointRecordServiceImpl extends ServiceImpl<PointRecordMapper, Point
      * @return
      */
     @Override
-    public Page<PointRecord> listPointRecordByPage(PointRecordQueryRequest pointRecordQueryRequest) {
+    public Page<PointRecordVO> listPointRecordByPage(PointRecordQueryRequest pointRecordQueryRequest) {
         ThrowUtils.throwIf(pointRecordQueryRequest == null, ErrorCode.PARAMS_ERROR);
         long current = pointRecordQueryRequest.getCurrent();
         long pageSize = pointRecordQueryRequest.getPageSize();
@@ -164,7 +172,61 @@ public class PointRecordServiceImpl extends ServiceImpl<PointRecordMapper, Point
                 .le(pointRecordQueryRequest.getEndTime() != null, PointRecord::getCreateTime, pointRecordQueryRequest.getEndTime())
                 .orderByDesc(PointRecord::getCreateTime)
                 .orderByDesc(PointRecord::getId);
-        return this.page(new Page<>(current, pageSize), wrapper);
+
+        // 先分页查流水
+        Page<PointRecord> page = this.page(new Page<>(current, pageSize), wrapper);
+
+        List<PointRecordVO> voList = new ArrayList<>();
+
+        if (CollUtil.isNotEmpty(page.getRecords())) {
+            // 收集本页的 userId、recordId
+            List<Long> userIds = new ArrayList<>();
+            List<Long> recordIds = new ArrayList<>();
+            for (PointRecord record : page.getRecords()) {
+                if (record.getUserId() != null) {
+                    userIds.add(record.getUserId());
+                }
+                if (record.getRecordId() != null) {
+                    recordIds.add(record.getRecordId());
+                }
+            }
+
+            // 批量查用户
+            Map<Long, List<User>> userMap;
+            if (userIds.isEmpty()) {
+                userMap = new HashMap<>();
+            } else {
+                userMap = userService.listByIds(userIds).stream()
+                        .collect(Collectors.groupingBy(User::getId));
+            }
+
+            // 批量查打卡记录
+            Map<Long, List<Task>> taskMap;
+            if (recordIds.isEmpty()) {
+                taskMap = new HashMap<>();
+            } else {
+                taskMap = taskMapper.selectBatchIds(recordIds).stream()
+                        .collect(Collectors.groupingBy(Task::getId));
+            }
+
+            // 内存里拼 VO
+            for (PointRecord record : page.getRecords()) {
+                PointRecordVO vo = PointRecordVO.ObjToVO(record);
+
+                if (record.getUserId() != null && userMap.containsKey(record.getUserId())) {
+                    User user = userMap.get(record.getUserId()).get(0);
+                    vo.setUserName(user.getUserName());
+                    vo.setUserAvatar(user.getUserAvatar());
+                }
+                if (record.getRecordId() != null && taskMap.containsKey(record.getRecordId())) {
+                    Task task = taskMap.get(record.getRecordId()).get(0);
+                    vo.setTaskName(task.getTaskName());
+                }
+                voList.add(vo);
+            }
+        }
+
+        return buildPage(page, voList);
     }
 
     /**
@@ -197,6 +259,15 @@ public class PointRecordServiceImpl extends ServiceImpl<PointRecordMapper, Point
         record.setSource(source);
         record.setDescription(description);
         this.save(record);
+    }
+
+    private <T> Page<T> buildPage(Page<?> sourcePage, List<T> records) {
+        Page<T> voPage = new Page<>(sourcePage.getCurrent(), sourcePage.getSize(), sourcePage.getTotal());
+        if (records == null) {
+            records = new ArrayList<>();
+        }
+        voPage.setRecords(records);
+        return voPage;
     }
 }
 

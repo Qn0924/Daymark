@@ -10,6 +10,7 @@ import com.nan.daymarkbackend.exception.ThrowUtils;
 import com.nan.daymarkbackend.model.dto.point.PointRecordQueryRequest;
 import com.nan.daymarkbackend.model.entity.PointRecord;
 import com.nan.daymarkbackend.model.entity.User;
+import com.nan.daymarkbackend.model.vo.PointRecordVO;
 import com.nan.daymarkbackend.service.PointRecordService;
 import com.nan.daymarkbackend.service.UserService;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -50,7 +51,7 @@ public class PointRecordController {
      */
     @PostMapping("/list/page")
     @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
-    public BaseResponse<Page<PointRecord>> listPointRecordByPage(@RequestBody PointRecordQueryRequest pointRecordQueryRequest) {
+    public BaseResponse<Page<PointRecordVO>> listPointRecordByPage(@RequestBody PointRecordQueryRequest pointRecordQueryRequest) {
         ThrowUtils.throwIf(pointRecordQueryRequest == null, ErrorCode.PARAMS_ERROR);
         return ResultUtils.success(pointRecordService.listPointRecordByPage(pointRecordQueryRequest));
     }
